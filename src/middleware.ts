@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import NextAuth from "next-auth";
+import { authConfig } from "./auth.config";
 
-export default auth((request) => {
+export default NextAuth(authConfig).auth((request) => {
   const token = request.auth; // Contains the session token/user
   const pathname = request.nextUrl.pathname;
   const isApiRoute = pathname.startsWith("/api/");
