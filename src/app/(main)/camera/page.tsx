@@ -46,31 +46,47 @@ const DETECT_INTERVAL_MS = 5000;  // Auto-detect mỗi 5s
 // ─── Hook stream video riêng ──────────────────────────────────────────────────
 function useCameraStream(active: boolean) {
   const [liveFrame, setLiveFrame] = useState<string | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     if (!active) {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      intervalRef.current = null;
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
       setLiveFrame(null);
       return;
     }
+
     const poll = async () => {
+      if (!isMountedRef.current || !active) return;
+      let nextDelay = STREAM_INTERVAL_MS;
       try {
         const img = await captureCameraFrame();
-        setLiveFrame(img);
-      } catch { /* bỏ qua lỗi mạng tạm thời */ }
+        if (isMountedRef.current) setLiveFrame(img);
+      } catch {
+        // Bị lỗi mạng (Vd: Connection Refused do Backend chưa bật/sai URL)
+        // Giãn thời gian gọi API ra 2 giây để tránh làm treo trình duyệt
+        nextDelay = 2000;
+      } finally {
+        if (isMountedRef.current && active) {
+          timeoutRef.current = setTimeout(poll, nextDelay);
+        }
+      }
     };
+
     poll();
-    intervalRef.current = setInterval(poll, STREAM_INTERVAL_MS);
+
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      intervalRef.current = null;
+      isMountedRef.current = false;
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
     };
   }, [active]);
 
   return liveFrame;
 }
+
 
 // ─── Component camera card ────────────────────────────────────────────────────
 function ActiveCameraCard({
