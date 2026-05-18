@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import { query } from "@/lib/db";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
   providers: [
     Credentials({
       credentials: {

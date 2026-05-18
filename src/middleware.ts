@@ -1,12 +1,8 @@
 import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
-import type { NextRequest } from "next/server";
+import { auth } from "@/auth";
 
-export async function proxy(request: NextRequest) {
-  const token = await getToken({
-    req: request,
-    secret: process.env.AUTH_SECRET,
-  });
+export default auth((request) => {
+  const token = request.auth; // Contains the session token/user
   const pathname = request.nextUrl.pathname;
   const isApiRoute = pathname.startsWith("/api/");
   const isAdminOnlyApi =
@@ -19,7 +15,7 @@ export async function proxy(request: NextRequest) {
     if (token) {
       return NextResponse.redirect(new URL("/", request.url));
     }
-    return null; // let them see the login page
+    return NextResponse.next(); // let them see the login page
   }
 
   // Not an auth route, and NOT logged in
@@ -33,20 +29,23 @@ export async function proxy(request: NextRequest) {
       from += request.nextUrl.search;
     }
     return NextResponse.redirect(
-      new URL(`/login?from=${encodeURIComponent(from)}`, request.url),
+      new URL(`/login?from=${encodeURIComponent(from)}`, request.url)
     );
   }
 
+  // NOTE: In NextAuth v5, request.auth can be the JWT token or Session depending on context
   if (isAdminOnlyApi) {
-    if (token.role !== "admin") {
+    const role = (token as any)?.role || (token?.user as any)?.role;
+    if (role !== "admin") {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
   }
 
-  return null;
-}
+  return NextResponse.next();
+});
 
 export const config = {
-  // Bỏ qua /api/auth, /_next, các file tĩnh tĩnh như favicon, v.v.
+  // Bỏ qua /api/auth, /_next, các file tĩnh như favicon, v.v.
   matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|fonts).*)"],
 };
+
